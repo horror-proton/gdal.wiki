@@ -49,108 +49,102 @@ SIMD 优化能在 RVV 上运行.
 由于组合较多, `GDALCopyWords` 有一个默认的标量实现, 对于常用的转换增加了手动优
 化后的重载 (见 `gcore/rasterio.cpp`).
 
-由于大部分组合都回落到标量实现, 很多组合的性能与优化前相近,
-下面只列出有明显优化和负优化的组合.
+由于该函数非常常用, 对于 RVV 我们使用了宏和 C++ 模板元编程生成了更多的重载,
+使得几乎所有连续的实数类型之间的转换都有了手动 SIMD 优化.
 
-以下是一些有明显性能提升的组合 (`类型转换: 标量耗时 -> 优化后耗时 (加速比)`):
+(`类型转换: 标量耗时 -> 优化后耗时 (加速比)`):
 ```
-Byte -> Byte (packed) :	0.09 -> 0.07 (1.29)
-Byte -> UInt16 (packed) :	0.2 -> 0.15 (1.33)
-Byte -> Int16 (packed) :	0.2 -> 0.15 (1.33)
-Byte -> Float64 (packed) :	0.33 -> 0.11 (3.00)
-UInt16 -> Byte (packed) :	0.26 -> 0.07 (3.71)
-UInt16 -> UInt16 (packed) :	0.2 -> 0.14 (1.43)
-UInt16 -> Int16 (packed) :	0.32 -> 0.08 (4.00)
-UInt16 -> Float32 (packed) :	0.4 -> 0.32 (1.25)
-UInt16 -> CInt16 (packed) :	0.5 -> 0.39 (1.28)
-Int16 -> Byte :	1.12 -> 0.83 (1.35)
-Int16 -> Byte (packed) :	0.48 -> 0.35 (1.37)
-Int16 -> Int16 (packed) :	0.29 -> 0.14 (2.07)
-Int16 -> UInt32 :	1.09 -> 0.78 (1.40)
-Int16 -> UInt32 (packed) :	0.61 -> 0.39 (1.56)
-Int16 -> UInt64 :	1.08 -> 0.77 (1.40)
-Int16 -> Int8 :	1.07 -> 0.82 (1.30)
-Int16 -> Int8 (packed) :	0.45 -> 0.35 (1.29)
-UInt32 -> UInt32 (packed) :	0.47 -> 0.3 (1.57)
-UInt32 -> CFloat32 (packed) :	0.94 -> 0.52 (1.81)
-UInt32 -> Int64 (packed) :	1.07 -> 0.85 (1.26)
-Int32 -> UInt16 :	1.04 -> 0.83 (1.25)
-Int32 -> Int32 (packed) :	0.54 -> 0.31 (1.74)
-Int32 -> CFloat32 (packed) :	0.84 -> 0.52 (1.62)
-Int32 -> Int64 (packed) :	1.11 -> 0.88 (1.26)
-Float32 -> Byte (packed) :	1.28 -> 0.47 (2.72)
-Float32 -> UInt16 (packed) :	1.34 -> 0.38 (3.53)
-Float32 -> Int16 (packed) :	1.9 -> 0.66 (2.88)
-Float32 -> Int32 :	2.38 -> 1.1 (2.16)
-Float32 -> Int32 (packed) :	1.87 -> 0.67 (2.79)
-Float32 -> Float32 (packed) :	0.45 -> 0.31 (1.45)
-Float32 -> Int64 :	2.1 -> 1.11 (1.89)
-Float32 -> Int64 (packed) :	1.64 -> 0.77 (2.13)
-Float64 -> Float64 (packed) :	1.12 -> 0.62 (1.81)
-Float64 -> Int64 :	2.11 -> 1.16 (1.82)
-Float64 -> Int64 (packed) :	1.76 -> 0.93 (1.89)
-CInt16 -> Byte :	1.14 -> 0.82 (1.39)
-CInt16 -> UInt16 :	1.05 -> 0.83 (1.27)
-CInt16 -> UInt32 :	1.06 -> 0.77 (1.38)
-CInt16 -> UInt32 (packed) :	0.61 -> 0.4 (1.52)
-CInt16 -> CInt16 (packed) :	0.49 -> 0.3 (1.63)
-CInt16 -> CInt32 (packed) :	1.01 -> 0.76 (1.33)
-CInt16 -> CFloat32 :	1.13 -> 0.71 (1.59)
-CInt16 -> CFloat32 (packed) :	1.03 -> 0.75 (1.37)
-CInt16 -> UInt64 :	1.07 -> 0.78 (1.37)
-CInt16 -> Int8 :	1.08 -> 0.82 (1.32)
-CInt32 -> CInt32 (packed) :	1.19 -> 0.63 (1.89)
-CInt32 -> CFloat32 :	1.07 -> 0.75 (1.43)
-CFloat32 -> Int32 :	2.38 -> 1.11 (2.14)
-CFloat32 -> Int32 (packed) :	1.97 -> 0.78 (2.53)
-CFloat32 -> CInt32 :	4.01 -> 2.15 (1.87)
-CFloat32 -> CInt32 (packed) :	3.71 -> 2.0 (1.85)
-CFloat32 -> CFloat32 (packed) :	1.08 -> 0.63 (1.71)
-CFloat32 -> Int64 :	2.11 -> 1.13 (1.87)
-CFloat32 -> Int64 (packed) :	1.76 -> 0.9 (1.96)
-CFloat64 -> CFloat64 :	2.48 -> 1.26 (1.97)
-CFloat64 -> CFloat64 (packed) :	2.52 -> 1.28 (1.97)
-CFloat64 -> Int64 :	2.1 -> 1.15 (1.83)
-CFloat64 -> Int64 (packed) :	1.93 -> 1.09 (1.77)
-UInt64 -> Float64 (packed) :	0.63 -> 0.48 (1.31)
-UInt64 -> UInt64 (packed) :	1.15 -> 0.63 (1.83)
-Int64 -> UInt32 :	1.04 -> 0.82 (1.27)
-Int64 -> Float64 (packed) :	0.64 -> 0.48 (1.33)
-Int64 -> UInt64 (packed) :	0.72 -> 0.48 (1.50)
-Int64 -> Int64 (packed) :	1.17 -> 0.63 (1.86)
-Int8 -> UInt16 :	1.07 -> 0.77 (1.39)
-Int8 -> UInt16 (packed) :	0.39 -> 0.29 (1.34)
-Int8 -> UInt32 :	1.07 -> 0.78 (1.37)
-Int8 -> UInt32 (packed) :	0.4 -> 0.29 (1.38)
-Int8 -> UInt64 :	1.05 -> 0.77 (1.36)
-Int8 -> Int8 (packed) :	0.09 -> 0.07 (1.29)
-Float16 -> Float16 (packed) :	0.27 -> 0.15 (1.80)
-CFloat16 -> CFloat16 (packed) :	0.54 -> 0.31 (1.74)
+Byte -> UInt16 (packed) :	0.19 -> 0.13 (1.46)
+Byte -> Int16 (packed) :	0.19 -> 0.12 (1.58)
+Byte -> UInt32 (packed) :	0.2 -> 0.07 (2.86)
+Byte -> Int32 (packed) :	0.2 -> 0.07 (2.86)
+Byte -> Float32 (packed) :	0.24 -> 0.23 (1.04)
+Byte -> Float64 (packed) :	0.28 -> 0.11 (2.55)
+Byte -> UInt64 (packed) :	0.26 -> 0.09 (2.89)
+Byte -> Int64 (packed) :	0.23 -> 0.09 (2.56)
+Byte -> Int8 (packed) :	0.26 -> 0.04 (6.50)
+UInt16 -> Byte (packed) :	0.29 -> 0.08 (3.62)
+UInt16 -> Int16 (packed) :	0.31 -> 0.08 (3.88)
+UInt16 -> UInt32 (packed) :	0.2 -> 0.27 (0.74)
+UInt16 -> Int32 (packed) :	0.19 -> 0.27 (0.70)
+UInt16 -> Float32 (packed) :	0.28 -> 0.28 (1.00)
+UInt16 -> Float64 (packed) :	0.41 -> 0.51 (0.80)
+UInt16 -> UInt64 (packed) :	0.38 -> 0.14 (2.71)
+UInt16 -> Int64 (packed) :	0.4 -> 0.14 (2.86)
+UInt16 -> Int8 (packed) :	0.26 -> 0.07 (3.71)
+Int16 -> Byte (packed) :	0.49 -> 0.08 (6.12)
+Int16 -> UInt16 (packed) :	0.42 -> 0.08 (5.25)
+Int16 -> UInt32 (packed) :	0.47 -> 0.29 (1.62)
+Int16 -> Int32 (packed) :	0.2 -> 0.26 (0.77)
+Int16 -> Float32 (packed) :	0.28 -> 0.26 (1.08)
+Int16 -> Float64 (packed) :	0.4 -> 0.5 (0.80)
+Int16 -> UInt64 (packed) :	0.52 -> 0.48 (1.08)
+Int16 -> Int64 (packed) :	0.4 -> 0.14 (2.86)
+Int16 -> Int8 (packed) :	0.5 -> 0.08 (6.25)
+UInt32 -> Byte (packed) :	0.31 -> 0.14 (2.21)
+UInt32 -> UInt16 (packed) :	0.31 -> 0.18 (1.72)
+UInt32 -> Int16 (packed) :	0.31 -> 0.19 (1.63)
+UInt32 -> Int32 (packed) :	0.38 -> 0.17 (2.24)
+UInt32 -> Float32 (packed) :	0.36 -> 0.17 (2.12)
+UInt32 -> Float64 (packed) :	0.62 -> 0.56 (1.11)
+UInt32 -> UInt64 (packed) :	0.89 -> 0.57 (1.56)
+UInt32 -> Int64 (packed) :	0.41 -> 0.57 (0.72)
+UInt32 -> Int8 (packed) :	0.31 -> 0.14 (2.21)
+Int32 -> Byte (packed) :	0.39 -> 0.14 (2.79)
+Int32 -> UInt16 (packed) :	0.43 -> 0.16 (2.69)
+Int32 -> Int16 (packed) :	0.39 -> 0.16 (2.44)
+Int32 -> UInt32 (packed) :	0.38 -> 0.17 (2.24)
+Int32 -> Float32 (packed) :	0.36 -> 0.17 (2.12)
+Int32 -> Float64 (packed) :	0.62 -> 0.54 (1.15)
+Int32 -> UInt64 (packed) :	0.45 -> 0.59 (0.76)
+Int32 -> Int64 (packed) :	0.89 -> 0.53 (1.68)
+Int32 -> Int8 (packed) :	0.39 -> 0.14 (2.79)
+Float32 -> Byte (packed) :	1.3 -> 0.15 (8.67)
+Float32 -> UInt16 (packed) :	1.36 -> 0.18 (7.56)
+Float32 -> Int16 (packed) :	1.92 -> 0.18 (10.67)
+Float32 -> UInt32 (packed) :	0.64 -> 0.25 (2.56)
+Float32 -> Int32 (packed) :	1.91 -> 0.25 (7.64)
+Float32 -> Float64 (packed) :	0.56 -> 0.53 (1.06)
+Float32 -> UInt64 (packed) :	0.75 -> 0.61 (1.23)
+Float32 -> Int64 (packed) :	1.69 -> 0.6 (2.82)
+Float32 -> Int8 (packed) :	1.68 -> 0.15 (11.20)
+Float64 -> Byte (packed) :	1.52 -> 0.3 (5.07)
+Float64 -> UInt16 (packed) :	1.53 -> 0.3 (5.10)
+Float64 -> Int16 (packed) :	1.57 -> 0.31 (5.06)
+Float64 -> UInt32 (packed) :	1.54 -> 0.36 (4.28)
+Float64 -> Int32 (packed) :	1.79 -> 0.36 (4.97)
+Float64 -> Float32 (packed) :	0.91 -> 0.5 (1.82)
+Float64 -> UInt64 (packed) :	0.86 -> 0.67 (1.28)
+Float64 -> Int64 (packed) :	1.77 -> 0.66 (2.68)
+Float64 -> Int8 (packed) :	1.54 -> 0.31 (4.97)
+UInt64 -> Byte (packed) :	0.36 -> 0.27 (1.33)
+UInt64 -> UInt16 (packed) :	0.41 -> 0.27 (1.52)
+UInt64 -> Int16 (packed) :	0.36 -> 0.27 (1.33)
+UInt64 -> UInt32 (packed) :	0.38 -> 0.35 (1.09)
+UInt64 -> Int32 (packed) :	0.41 -> 0.36 (1.14)
+UInt64 -> Float32 (packed) :	0.41 -> 0.42 (0.98)
+UInt64 -> Float64 (packed) :	0.64 -> 0.35 (1.83)
+UInt64 -> Int64 (packed) :	0.62 -> 0.35 (1.77)
+UInt64 -> Int8 (packed) :	0.36 -> 0.27 (1.33)
+Int64 -> Byte (packed) :	0.53 -> 0.28 (1.89)
+Int64 -> UInt16 (packed) :	0.49 -> 0.29 (1.69)
+Int64 -> Int16 (packed) :	0.46 -> 0.29 (1.59)
+Int64 -> UInt32 (packed) :	0.54 -> 0.34 (1.59)
+Int64 -> Int32 (packed) :	0.47 -> 0.33 (1.42)
+Int64 -> Float32 (packed) :	0.41 -> 0.42 (0.98)
+Int64 -> Float64 (packed) :	0.64 -> 0.35 (1.83)
+Int64 -> UInt64 (packed) :	0.71 -> 0.35 (2.03)
+Int64 -> Int8 (packed) :	0.49 -> 0.29 (1.69)
+Int8 -> Byte (packed) :	0.35 -> 0.04 (8.75)
+Int8 -> UInt16 (packed) :	0.39 -> 0.13 (3.00)
+Int8 -> Int16 (packed) :	0.2 -> 0.12 (1.67)
+Int8 -> UInt32 (packed) :	0.39 -> 0.23 (1.70)
+Int8 -> Int32 (packed) :	0.26 -> 0.07 (3.71)
+Int8 -> Float32 (packed) :	0.27 -> 0.23 (1.17)
+Int8 -> Float64 (packed) :	0.32 -> 0.11 (2.91)
+Int8 -> UInt64 (packed) :	0.4 -> 0.1 (4.00)
+Int8 -> Int64 (packed) :	0.24 -> 0.09 (2.67)
 ```
-上面也出现了很多没有手动 SIMD 优化的组合, 优化前后调用的代码是相同的,
-推测性提升能来自自动向量化.
-
-出现明显负优化的组合为:
-```
-Byte -> UInt64 (packed) :	0.25 -> 0.35 (0.71)
-Byte -> Int64 (packed) :	0.24 -> 0.35 (0.69)
-Int16 -> Int32 (packed) :	0.26 -> 0.43 (0.60)
-UInt32 -> Byte (packed) :	0.3 -> 0.41 (0.73)
-UInt32 -> Int8 (packed) :	0.3 -> 0.41 (0.73)
-Int32 -> CInt32 (packed) :	0.46 -> 0.69 (0.67)
-Int32 -> UInt64 (packed) :	0.45 -> 0.89 (0.51)
-Float32 -> CFloat32 (packed) :	0.52 -> 0.72 (0.72)
-CInt16 -> Int32 (packed) :	0.33 -> 0.45 (0.73)
-UInt64 -> Byte (packed) :	0.4 -> 0.55 (0.73)
-UInt64 -> UInt16 (packed) :	0.37 -> 0.51 (0.73)
-UInt64 -> Int16 (packed) :	0.36 -> 0.51 (0.71)
-UInt64 -> Int8 (packed) :	0.36 -> 0.55 (0.65)
-Int64 -> Int8 (packed) :	0.44 -> 0.59 (0.75)
-Int8 -> Int16 (packed) :	0.2 -> 0.33 (0.61)
-Int8 -> Int32 (packed) :	0.23 -> 0.33 (0.70)
-Int8 -> Int64 (packed) :	0.24 -> 0.35 (0.69)
-```
-这些组合都没有手动 SIMD 优化, 推测性能降低是自动向量化导致的.
 
 ---
 
@@ -216,20 +210,70 @@ $H \leq 4$ 时优化明显, 而 $H \geq 5$ 后出有一定负优化, 待进一�
 
 ---
 
-`BuildOverviews`
+### `BuildOverviews`
+
+对水平和垂直方向的卷积步骤进行了简单的手动 SIMD 优化, 结果为:
 ```diff
-- COMPRESS=NONE, NUM_THREADS=0: 217.27
-+ COMPRESS=NONE, NUM_THREADS=0: 241.21
+- COMPRESS=NONE, NUM_THREADS=0: 52.07
++ COMPRESS=NONE, NUM_THREADS=0: 46.80
 ```
-加速比约为 $0.9$, 存在一定的负优化, 可能需要手动优化
-`GDALResampleConvolutionHorizontal_3rows` 函数?
+加速比约为 $1.1$, 优化不明显.
+测试后推测是由于 `GDALResampleChunk_ConvolutionT` 函数
+的 horizontal filter pass 阶段写入结果时的内存访问开销过大导致的.
+可能可以通过修改循环顺序来优化, 但检查后发现较难修改.
+
+### `downsample_integer_factor.py`
+
+对原代码中特化的 6 个函数进行了手动 SIMD 优化, 结果为:
+```diff
+- testAverageUInt16(2): 17.795
++ testAverageUInt16(2): 14.037
+- testRMSUInt16(2): 65.098
++ testRMSUInt16(2): 19.095
+- testRMSUInt16_16383(2): 65.716
++ testRMSUInt16_16383(2): 19.760
+- testAverageFloat32(2): 30.556
++ testAverageFloat32(2): 23.531
+- testRMSFloat32(2): 64.076
++ testRMSFloat32(2): 38.405
+- testAverage(2): 17.175
++ testAverage(2): 9.413
+- testRMS(2): 66.108
++ testRMS(2): 13.484
+```
+加速比为 $1.3$ -- $4.9$.
+
+## 部分 SIMD 优化状态
+
+| 文件/函数 | sse2rvv.h | 手动 RVV 优化 |
+| --- | --- | --- |
+| `alg/gdal_rpc.cpp` `RPCEvaluate4` | Y | |
+| `alg/gdalgridsse.cpp` `GDALGridInverseDistanceToAPower2NoSmoothingNoSearchSSE` | Y | |
+| `alg/gdalpansharpen.cpp` `GDALPansharpenOperation::WeightedBroveyPositiveWeightsInternal` | Y | |
+| `alg/gdalwarper.cpp` `GDALWarpSrcAlphaMasker` | ? | |
+| `alg/gdalwarpkernel.cpp` | Y | |
+| `alg/gdaldither.cpp` `FindNearestColor` | Y | |
+| `apps/gdaldem_lib.cpp` `ApproxADivByInvSqrtB` | Y | |
+| `apps/gdaldem_lib.cpp` `GDALHillshadeAlg_same_res_multisample` | Y | |
+| `frmts/gti/gdaltileindexdataset.cpp` `CompositeSrcWithMaskIntoDest` | Y | |
+| `frmts/png/filter_sse2_intrinsics.c` | ? | |
+| `frmts/png/pngdataset.cpp` `PNGDataset::LoadWholeImage` | Y | |
+| `gcore/rasterio.cpp` `GDALCopyWords` | | Y |
+| `gcore/rasterio.cpp` `GDALUnrolledCopy` | | Y |
+| `gcore/overview.cpp` `QuadraticMeanByteSSE2OrAVX2` | | Y |
+| `gcore/overview.cpp` `AverageByteSSE2OrAVX2` | | Y |
+| `gcore/overview.cpp` `QuadraticMeanUInt16SSE2OrAVX2` | | Y |
+| `gcore/overview.cpp` `AverageUInt16SSE2OrAVX2` | | Y |
+| `gcore/overview.cpp` `QuadraticMeanFloatSSE2OrAVX2` | | Y |
+| `gcore/overview.cpp` `AverageFloatSSE2OrAVX2` | | Y |
+| `gcore/overview.cpp` `GDALResampleChunk_ConvolutionT` | | Y |
+
 
 ## TODO
 
 - 增加 clang 编译器的测试
 - 检查其他地方是否存在 `loadu/storeu` 的内存对齐问题或直接将 `sse2rvv.h` 中的
    `loadu/storeu` 改为对内存对齐无要求的版本.
-- 使用模板元编程生成更多的 `GDALCopyWordsT` 和 `GDALUnrolledCopy` (见 `rasterio_rvv.hpp`)
 - 消除上面提到的负优化的情况
 - 检查是否还有性能测试未覆盖到的手动 SIMD 优化
 - 更好的 sse2rvv.h 以减少在 zvl256b 上的寄存器浪费?
