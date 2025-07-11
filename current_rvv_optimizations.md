@@ -148,136 +148,149 @@ Int8 -> Int64 (packed) :	0.24 -> 0.09 (2.67)
 
 ---
 
-该测试中还包括 stride Byte -> packed Byte 的性能测试, 结果为:
-```diff
-- 2-byte stride Byte ->packed Byte : 11.83
-+ 2-byte stride Byte ->packed Byte : 10.52
+### deinterleave
 
-- 3-byte stride Byte ->packed Byte : 15.03
-+ 3-byte stride Byte ->packed Byte : 13.16
+| | zvl256b + sse2rvv | scalar | 加速比 |
+| --- | --- | --- | --- |
+| 8b_3 | 8.93 | 26.71 | 2.99 |
+| 8b_4 | 9.19 | 37.46 | 4.08 |
+| 16b_3 | 3.72 | 15.68 | 4.22 |
+| 16b_4 | 5.53 | 21.55 | 3.90 |
 
-- 4-byte stride Byte ->packed Byte : 17.63
-+ 4-byte stride Byte ->packed Byte : 15.81
-```
-加速比约为 $1.1$.
 
----
+### minmax
+| | | | |
+| --- | --- | --- | --- |
+| uint8 | 6488442.00 | 31715135.00 | 4.89 |
+| int8 | 5976686.00 | 29078120.00 | 4.87 |
+| uint16 | 12406627.00 | 31808052.00 | 2.56 |
+| int16 | 11836038.00 | 26108896.00 | 2.21 |
+| uint32 | 23562783.00 | 26108896.00 | 1.11 |
+| int32 | 22382229.00 | 27801573.00 | 1.24 |
+| float_nan | 25614096.00 | 132979996.00 | 5.19 |
+| float | 23168945.00 | 132853789.00 | 5.73 |
+| double_nan | 48399745.00 | 132856124.00 | 2.74 |
+| double | 47396443.00 | 133072127.00 | 2.81 |
 
-```diff
--GDALDeinterleave Byte 3 : 37.16
-+GDALDeinterleave Byte 3 : 6.75
 
--GDALDeinterleave Byte 4 : 51.29
-+GDALDeinterleave Byte 4 : 8.76
+### strided to packed
 
--GDALDeinterleave UInt16 3 : 16.10
-+GDALDeinterleave UInt16 3 : 6.73
+| |  | |  |
+| --- | --- | --- | --- |
+| 2 | 10.45 | 11.84 | 1.13 |
+| 3 | 13.12 | 15.04 | 1.15 |
+| 4 | 15.77 | 17.68 | 1.12 |
 
--GDALDeinterleave UInt16 4 : 21.66
-+GDALDeinterleave UInt16 4 : 8.78
-```
-加速比约为 $2.4$ -- $6.3$.
 
----
+### transpose
+| |  | |  |
+| --- | --- | --- | --- |
+| H=2 | 1.33 | 7.56 | 5.68 |
+| H=3 | 1.79 | 9.06 | 5.06 |
+| H=4 | 1.89 | 6.16 | 3.26 |
+| H=5 | 5.36 | 11.30 | 2.11 |
+| H=17 | 9.65 | 35.13 | 3.64 |
+| H=100 | 28.18 | 31.92 | 1.13 |
+| H=1025 | 42.03 | 48.01 | 1.14 |
+| H=10241 | 69.71 | 85.76 | 1.23 |
 
-```diff
--W=1048577, H=2, reducFactor=1: 6.32 sec
-+W=1048577, H=2, reducFactor=1: 1.52 sec
 
--W=1048577, H=3, reducFactor=1: 6.80 sec
-+W=1048577, H=3, reducFactor=1: 1.69 sec
+### invdist
+| |  | |  |
+| --- | --- | --- | --- |
+| 50x50 | 0.68 | 6.99 | 10.21 |
 
--W=1048577, H=4, reducFactor=1: 6.14 sec
-+W=1048577, H=4, reducFactor=1: 1.89 sec
 
--W=1048577, H=5, reducFactor=1: 9.35 sec
-+W=1048577, H=5, reducFactor=1: 18.56 sec
+### rpc
+| |  | |  |
+| --- | --- | --- | --- |
+| rpc | 0.89 | 1.25 | 1.41 |
 
--W=1048577, H=17, reducFactor=10: 35.07 sec
-+W=1048577, H=17, reducFactor=10: 43.06 sec
 
--W=1048577, H=100, reducFactor=10: 50.56 sec
-+W=1048577, H=100, reducFactor=10: 56.92 sec
 
--W=71681, H=1025, reducFactor=10: 47.11 sec
-+W=71681, H=1025, reducFactor=10: 50.84 sec
+### overview
+| |  | |  |
+| --- | --- | --- | --- |
+| NONE_0 | 49.94 | 54.03 | 1.08 |
 
--W=7169, H=10241, reducFactor=10: 81.24 sec
-+W=7169, H=10241, reducFactor=10: 66.18 sec
-```
-加速比约为 $0.9$ -- $4.1$.
-$H \leq 4$ 时优化明显, 而 $H \geq 5$ 后出有一定负优化, 待进一步研究.
 
----
 
-### `BuildOverviews`
+### downsample integer factor
+| |  | |  |
+| --- | --- | --- | --- |
+| testNearUInt16(2) | 0.57 | 0.57 | 1.01 |
+| testAverageUInt16(2) | 1.44 | 1.85 | 1.29 |
+| testRMSUInt16(2) | 1.87 | 6.61 | 3.54 |
+| testRMSUInt16_16383(2) | 1.91 | 6.68 | 3.50 |
+| testNearFloat32(2) | 0.57 | 0.95 | 1.66 |
+| testAverageFloat32(2) | 2.23 | 3.30 | 1.48 |
+| testRMSFloat32(2) | 2.68 | 6.58 | 2.45 |
+| testNear(2) | 0.28 | 0.26 | 0.93 |
+| testNear(4) | 0.12 | 0.12 | 1.01 |
+| testAverage(2) | 0.87 | 1.81 | 2.09 |
+| testAverageNoData(2) | 2.47 | 4.92 | 1.99 |
+| testAverage(4) | 5.04 | 4.31 | 0.86 |
+| testAverageNoData(4) | 6.64 | 7.56 | 1.14 |
+| testRMS(2) | 1.32 | 6.69 | 5.05 |
+| testRMS(4) | 7.41 | 6.04 | 0.82 |
+| testCubic(2) | 34.27 | 53.60 | 1.56 |
+| testCubic(4) | 27.92 | 32.16 | 1.15 |
 
-对水平和垂直方向的卷积步骤 (`GDALResampleChunk_ConvolutionT`, `GDALResampleConvolutionHorizontal_3rows_SSE2`),
-进行了简单的手动 SIMD 优化, 结果为:
-```diff
-- COMPRESS=NONE, NUM_THREADS=0: 52.07
-+ COMPRESS=NONE, NUM_THREADS=0: 46.80
-```
-加速比约为 $1.1$, 优化不明显.
-测试后推测是由于 `GDALResampleChunk_ConvolutionT` 函数
-的 horizontal filter pass 阶段写入结果时的内存访问开销过大导致的.
-可能可以通过修改循环顺序来优化, 但检查后发现较难修改.
 
-### `downsample_integer_factor.py`
+### others
+| |  | |  |
+| --- | --- | --- | --- |
+| test_composite_src_with_mask_into_dest | 594453.10 | 1656046.24 | 2.79 |
+| test_gdaldem_hillshade | 1296238.86 | 10724242.47 | 8.27 |
+| test_gdalwarp[cubic-1] | 17020831.50 | 20386448.09 | 1.20 |
+| test_gdalwarp[cubic-ALL_CPUS] | 2812822.70 | 3343928.84 | 1.19 |
+| test_gdalwarp[near-1] | 3466721.78 | 3495292.39 | 1.01 |
+| test_gdalwarp[near-ALL_CPUS] | 984056.13 | 939708.25 | 0.95 |
+| test_gtiff_build_overviews[AVERAGE-source_tiled] | 93340.65 | 157132.23 | 1.68 |
+| test_gtiff_build_overviews[BILINEAR-source_tiled] | 2171765.34 | 2388555.43 | 1.10 |
+| test_gtiff_build_overviews[CUBIC-source_tiled] | 2418534.56 | 2820465.47 | 1.17 |
+| test_gtiff_build_overviews[CUBICSPLINE-source_tiled] | 2423677.26 | 2797283.74 | 1.15 |
+| test_gtiff_build_overviews[GAUSS-source_tiled] | 853699.80 | 928080.12 | 1.09 |
+| test_gtiff_build_overviews[LANCZOS-source_tiled] | 2781946.71 | 3318017.79 | 1.19 |
+| test_gtiff_build_overviews[MODE-source_tiled] | 794546.19 | 799507.47 | 1.01 |
+| test_gtiff_build_overviews[NEAREST-source_tiled] | 97312.76 | 100573.66 | 1.03 |
+| test_gtiff_build_overviews[RMS-source_tiled] | 109302.20 | 348875.45 | 3.19 |
+| test_gtiff_byte | 551.02 | 542.68 | 0.98 |
+| test_gtiff_byte_get_srs | 8581.51 | 8530.40 | 0.99 |
+| test_gtiff_create_copy[dest_default-source_default] | 552902.11 | 684745.43 | 1.24 |
+| test_gtiff_create_copy[dest_default-source_tiled] | 551346.68 | 682021.04 | 1.24 |
+| test_gtiff_create_copy[dest_tiled_lzw_all_cpus-source_default] | 392358.02 | 498165.47 | 1.27 |
+| test_gtiff_create_copy[dest_tiled_lzw_all_cpus-source_tiled] | 393376.80 | 504185.42 | 1.28 |
+| test_gtiff_create_copy[dest_tiled_lzw-source_default] | 1123890.52 | 1202641.21 | 1.07 |
+| test_gtiff_create_copy[dest_tiled_lzw-source_tiled] | 1106969.02 | 1223939.61 | 1.11 |
+| test_gtiff_create_copy[dest_tiled-source_default] | 645151.84 | 690708.66 | 1.07 |
+| test_gtiff_create_copy[dest_tiled-source_tiled] | 646122.03 | 691020.91 | 1.07 |
+| test_gtiff_multithread_write[False] | 4541404.37 | 4444205.71 | 0.98 |
+| test_gtiff_multithread_write[True] | 4602689.71 | 4529744.72 | 0.98 |
+| test_ogr2ogr[50000] | 2372317.07 | 2408226.51 | 1.02 |
+| test_ogr2ogr_reproject[10000] | 516109.00 | 520293.11 | 1.01 |
+| test_ogr_gpkg_create | 6067269.11 | 5846498.26 | 0.96 |
+| test_ogr_gpkg_spatial_index | 749023.09 | 742728.76 | 0.99 |
+| test_rgb2pct | 1121291.53 | 6911827.44 | 6.16 |
+| test_vrtpansharpen[3-1] | 439131.45 | 1248013.41 | 2.84 |
+| test_vrtpansharpen[3-2] | 862886.82 | 2045985.24 | 2.37 |
+| test_vrtpansharpen[4-1] | 595621.07 | 2462105.82 | 4.13 |
+| test_vrtpansharpen[4-2] | 1010289.28 | 2755122.64 | 2.73 |
 
-对原代码中特化的 6 个函数进行了手动 SIMD 优化, 结果为:
-```diff
-- testAverageUInt16(2): 17.795
-+ testAverageUInt16(2): 14.037
-- testRMSUInt16(2): 65.098
-+ testRMSUInt16(2): 19.095
-- testRMSUInt16_16383(2): 65.716
-+ testRMSUInt16_16383(2): 19.760
-- testAverageFloat32(2): 30.556
-+ testAverageFloat32(2): 23.531
-- testRMSFloat32(2): 64.076
-+ testRMSFloat32(2): 38.405
-- testAverage(2): 17.175
-+ testAverage(2): 9.413
-- testRMS(2): 66.108
-+ testRMS(2): 13.484
-```
-加速比为 $1.3$ -- $4.9$.
-
-### `gdalwarpkernel.cpp`
-
-`GWKResampleNoMasks_SSE2_T`, `GWKCubic4Values`, `GWKComputeWeights` 等函数的手动 RVV 优化:
-```diff
------------------------------------------------------------------------------------------------- benchmark: 4 tests -----------------------------------------------------------------------------------------------
--Name (time in ms)                         Min                    Max                   Mean             StdDev                 Median                IQR            Outliers     OPS            Rounds  Iterations
--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
--test_gdalwarp[cubic-ALL_CPUS]      3,336.6864 (3.64)      3,363.2069 (3.61)      3,352.7370 (3.64)     11.0996 (1.57)      3,356.0240 (3.66)     17.8617 (1.84)          1;0  0.2983 (0.27)          5           1
--test_gdalwarp[cubic-1]            21,322.7847 (23.28)    21,475.9140 (23.02)    21,415.9952 (23.24)    59.3351 (8.42)     21,436.8400 (23.35)    76.4098 (7.88)          2;0  0.0467 (0.04)          5           1
--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-+----------------------------------------------------------------------------------------------- benchmark: 4 tests -----------------------------------------------------------------------------------------------
-+Name (time in ms)                         Min                    Max                   Mean             StdDev                 Median                IQR            Outliers     OPS            Rounds  Iterations
-+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-+test_gdalwarp[cubic-ALL_CPUS]      2,751.8693 (3.06)      2,775.8320 (3.03)      2,764.2139 (3.04)     10.0437 (1.25)      2,761.8025 (3.04)     16.8799 (1.12)          2;0  0.3618 (0.33)          5           1
-+test_gdalwarp[cubic-1]            16,344.6665 (18.17)    16,393.7318 (17.87)    16,378.9888 (18.04)    19.9449 (2.48)     16,383.3282 (18.04)    20.5413 (1.36)          1;0  0.0611 (0.06)          5           1
-+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-```
-单线程测试加速比约为 $1.3$, 多线程部分加速不明显.
-TODO: 该文件中还存在 `Convolute4x4` 等函数可能可以进行 SIMD 优化.
 
 
 ## 部分 SIMD 优化状态
 
 | 文件/函数 | sse2rvv.h | 手动 RVV 优化 |
 | --- | --- | --- |
-| `alg/gdal_rpc.cpp` `RPCEvaluate4` | Y | |
-| `alg/gdalgridsse.cpp` `GDALGridInverseDistanceToAPower2NoSmoothingNoSearchSSE` | Y | |
-| `alg/gdalpansharpen.cpp` `GDALPansharpenOperation::WeightedBroveyPositiveWeightsInternal` | Y | |
+| `alg/gdal_rpc.cpp` `RPCEvaluate4` | | Y |
+| `alg/gdalgridsse.cpp` `GDALGridInverseDistanceToAPower2NoSmoothingNoSearchSSE` | | Y |
+| `alg/gdalpansharpen.cpp` `GDALPansharpenOperation::WeightedBroveyPositiveWeightsInternal` | | Y |
 | `alg/gdalwarper.cpp` `GDALWarpSrcAlphaMasker` | ? | |
 | `alg/gdalwarpkernel.cpp` | Y | Y |
-| `alg/gdaldither.cpp` `FindNearestColor` | Y | |
-| `apps/gdaldem_lib.cpp` `ApproxADivByInvSqrtB` | Y | |
-| `apps/gdaldem_lib.cpp` `GDALHillshadeAlg_same_res_multisample` | Y | |
-| `frmts/gti/gdaltileindexdataset.cpp` `CompositeSrcWithMaskIntoDest` | Y | |
+| `alg/gdaldither.cpp` `FindNearestColor` | | Y |
+| `apps/gdaldem_lib.cpp` `GDALHillshadeAlg_same_res_multisample` | | Y |
+| `frmts/gti/gdaltileindexdataset.cpp` `CompositeSrcWithMaskIntoDest` | | Y |
 | `frmts/png/filter_sse2_intrinsics.c` | ? | |
 | `frmts/png/pngdataset.cpp` `PNGDataset::LoadWholeImage` | Y | |
 | `gcore/rasterio.cpp` `GDALCopyWords` | | Y |
